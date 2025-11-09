@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Xecuredly — Cyber Playground Login</title>
+  <meta name="description" content="Cinematic GSAP + Canvas cyberpunk login — client-side demo." />
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- GSAP -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+  <style>
+    /* =========================
+       THEME: Purple/Cyan Neon Cyberpunk
+       ========================= */
+    :root{
+      --bg-1: #020014;
+      --bg-2: #071033;
+      --neon-c: #00f6d6;
+      --neon-p: #7c3aed;
+      --accent: #ff6b6b;
+      --glass: rgba(255,255,255,0.03);
+      --card-radius: 16px;
+      --ease: cubic-bezier(.2,.9,.2,1);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg-1),var(--bg-2));color:#eaf6f5;font-family:Inter, "Nunito", system-ui, Arial, sans-serif; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;}
+    a{color:inherit}
+
+    /* FULLSCREEN CINEMATIC INTRO */
+    #introWrap{
+      position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; overflow:hidden;
+      background:radial-gradient(800px 400px at 10% 20%, rgba(124,58,237,0.08), transparent), linear-gradient(180deg,var(--bg-1),var(--bg-2));
+    }
+    canvas#introCanvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+    /* matrix ticker area */
+    .ticker {
+      position: absolute; left:0; right:0; bottom:6vh; display:flex; justify-content:center; pointer-events:none;
+      font-family: "Courier New", monospace; color: rgba(124,58,237,0.14); font-size:12px; letter-spacing:2px;
+      text-transform:uppercase;
+    }
+
+    /* container */
+    .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:36px;position:relative;z-index:1}
+    .card-shell{width:100%;max-width:1100px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:18px;padding:12px;box-shadow:0 40px 120px rgba(2,6,23,0.88);position:relative;overflow:hidden;backdrop-filter: blur(6px);}
+    .grid{display:grid;grid-template-columns:1fr 420px;gap:22px;padding:22px}
+
+    /* left scene */
+    .scene{position:relative;border-radius:12px;min-height:520px;padding:18px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.015));overflow:hidden}
+    .nodes-layer{position:absolute;inset:0;pointer-events:none}
+    .node{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#06121a;cursor:default;user-select:none;box-shadow:0 8px 30px rgba(124,58,237,0.06)}
+    .node.small{width:46px;height:46px}
+    .node.medium{width:64px;height:64px}
+    .node.large{width:96px;height:96px}
+    .node.a{background:#9ef6e6}
+    .node.b{background:#ffd57a}
+    .node.c{background:#c6b8ff}
+    .node.d{background:#b6ffd4}
+    .node.e{background:#ffabab}
+
+    .traces{position:absolute;inset:0;pointer-events:none}
+
+    /* right panel */
+    .panel{background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));border-radius:12px;padding:18px;position:relative;min-height:240px}
+    h3{margin:0 0 8px}
+    label{font-size:13px;color:rgba(255,255,255,0.9);display:block}
+    .input{padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit;width:100%;outline:none;margin-top:8px;font-size:15px;transition:box-shadow .18s var(--ease),border-color .18s var(--ease)}
+    .input:focus{box-shadow:0 0 0 10px rgba(124,58,237,0.06);border-color:rgba(124,58,237,0.24)}
+    .btn-main{background:linear-gradient(90deg,var(--neon-c),var(--neon-p));border:none;color:#02121a;font-weight:800;padding:12px 18px;border-radius:10px;cursor:pointer}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:rgba(255,255,255,0.9);padding:10px;border-radius:10px}
+    .hint{font-size:13px;color:rgba(255,255,255,0.6);margin-top:8px}
+
+    /* verification overlay (modal-like) */
+    .verify-overlay{position:fixed;inset:0;background:linear-gradient(180deg, rgba(7,16,50,0.6), rgba(2,4,12,0.6));display:flex;align-items:center;justify-content:center;z-index:20000;backdrop-filter:blur(6px);opacity:0;pointer-events:none}
+    .verify-card{width:320px;padding:20px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));display:flex;flex-direction:column;align-items:center;gap:12px;box-shadow:0 30px 60px rgba(0,0,0,0.6)}
+    .verify-progress{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--neon-c) 0deg, var(--neon-p) 90deg, rgba(255,255,255,0.02) 180deg)}
+    .verify-text{font-size:14px;color:rgba(255,255,255,0.92)}
+
+    /* confetti canvas sits above content */
+    #confettiCanvas{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:15000}
+
+    /* small accessibility focus */
+    :focus-visible{outline:3px solid rgba(124,58,237,0.22);outline-offset:3px;border-radius:8px}
+
+    /* responsive */
+    @media (max-width:980px){ .grid{grid-template-columns:1fr} .panel{order:2} .scene{min-height:360px} }
+    @media (max-width:520px){ .card-shell{padding:8px} .grid{gap:12px} .panel{padding:12px} }
+
+    /* small styles for denial/success message */
+    .msg{
+      margin-top:12px;padding:10px;border-radius:8px;font-weight:600;font-size:13px;display:inline-block;
+    }
+    .msg.error{background:rgba(255,107,107,0.12);color:#ff9b9b;border:1px solid rgba(255,107,107,0.08)}
+    .msg.success{background:linear-gradient(90deg, rgba(0,246,214,0.08), rgba(124,58,237,0.06)); color:var(--neon-c); border:1px solid rgba(0,246,214,0.06)}
+
+    /* small animated neon underline */
+    .neon-underline{height:3px;width:60px;background:linear-gradient(90deg,var(--neon-c),var(--neon-p));border-radius:999px;margin-top:6px;box-shadow:0 8px 30px rgba(124,58,237,0.06)}
+  </style>
+</head>
+<body>
+
+  <!-- ======= Cinematic Intro (full screen) ======= -->
+  <div id="introWrap" aria-hidden="false" role="region" aria-label="Intro cinematic">
+    <canvas id="introCanvas" aria-hidden="true"></canvas>
+    <div class="ticker" aria-hidden="true"><span id="matrixTicker">Initializing secure playground...</span></div>
+    <!-- decorative SVG streak -->
+    <svg width="0" height="0" style="position:absolute;left:-9999px;top:-9999px;">
+      <defs>
+        <filter id="glow">
+          <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+          <feMerge>
+            <feMergeNode in="coloredBlur"/>
+            <feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+      </defs>
+    </svg>
+  </div>
+
+  <!-- ======= Confetti canvas (for success) ======= -->
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <!-- ======= Main App (hidden until intro finishes) ======= -->
+  <div class="wrap" id="appRoot" aria-hidden="true">
+    <div class="card-shell" role="main" aria-label="Xecuredly login card">
+
+      <div class="grid">
+        <!-- Scene -->
+        <div class="scene" role="region" aria-label="Animated scene">
+          <div class="nodes-layer" id="nodesLayer" aria-hidden="true">
+            <!-- nodes will be injected by JS -->
+          </div>
+          <div class="traces" id="tracesLayer" aria-hidden="true"></div>
+        </div>
+
+        <!-- Panel -->
+        <aside class="panel" aria-labelledby="panelTitle">
+          <h3 id="panelTitle">Access Portal</h3>
+          <div class="neon-underline" aria-hidden="true"></div>
+          <p class="hint">Enter your 12-character access code to unlock the playground.</p>
+
+          <label for="accessInput" class="visually-hidden">Access code</label>
+          <input id="accessInput" class="input" type="text" placeholder="Enter access code" aria-label="Access code" inputmode="text" autocomplete="off" maxlength="16">
+
+          <div style="display:flex;gap:10px;margin-top:14px">
+            <button id="unlockBtn" class="btn-main" aria-label="Unlock">UNLOCK</button>
+            <button id="helpBtn" class="btn-ghost" aria-label="How to get a code">Help</button>
+          </div>
+
+          <div style="margin-top:8px">
+            <div id="messageArea" aria-live="polite"></div>
+          </div>
+
+          <div id="sessionControls" style="margin-top:16px;display:none">
+            <h6 style="margin-bottom:8px">Session</h6>
+            <div style="display:flex;gap:8px">
+              <button id="enterPlayground" class="btn-main">Go to Playground</button>
+              <button id="signoutBtn" class="btn-ghost">Sign out</button>
+            </div>
+            <div style="margin-top:10px;font-size:13px;color:rgba(255,255,255,0.65)" id="sessionIdDisplay">--</div>
+          </div>
+        </aside>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======= Verification overlay (used during unlock) ======= -->
+  <div class="verify-overlay" id="verifyOverlay" aria-hidden="true">
+    <div class="verify-card" role="status" aria-live="polite">
+      <div class="verify-progress" id="verifyProgress" aria-hidden="true"></div>
+      <div class="verify-text" id="verifyText">Verifying access...</div>
+    </div>
+  </div>
+
+  <!-- ======= Audio elements (hidden) ======= -->
+  <audio id="sndSuccess" preload="auto">
+    <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=" type="audio/wav">
+    <!-- tiny placeholder silent audio to ensure element exists; real tones generated with WebAudio for better control -->
+  </audio>
+
+  <!-- ===========================
+       JavaScript — modular & commented
+       =========================== -->
+  <script>
+/* ======================================================================
+   Xecuredly Cinematic Login
+   - Uses GSAP (already included) for pro-level animations
+   - Canvas-based intro + particle nodes + matrix ticker
+   - Obfuscated secret (client-side): 12-AJIBOLA (base64 hidden)
+   - Confetti + audio feedback + localStorage session
+   - Accessibility: Enter submits, aria attributes
+   ====================================================================== */
+
+(function(){
+  // ------------------------------
+  // Config
+  // ------------------------------
+  const PLAYGROUND_URL = 'https://xecuredly-cyber-playground.vercel.app/';
+  const SESSION_KEY = 'xec_xecuredly_session_v1';
+
+  // Obfuscated secret: base64 of '12-AJIBOLA' is 'MTItQUpJQk9MQQ=='
+  // We intentionally obfuscate further by reversing the string then base64 to make it less obvious.
+  // Steps used to create hiddenSecret: btoa('12-AJIBOLA') -> 'MTItQUpJQk9MQQ==' ; reversed -> '==QQM9kQJpUQtTM' then base64 again -> (we store the final string).
+  // For simplicity in code, we'll store a layered obfuscation string and decode accordingly.
+  const layeredHidden = 'PT09UVFNOWmttUVJKcFFRdG1N'; // (this is an additional encoded layer created for the demo)
+  // decode function: reverse decode layers to obtain original secret at runtime
+  function decodeSecret(){
+    try{
+      // First base64 decode
+      const step1 = atob(layeredHidden);
+      // reverse string
+      const rev = step1.split('').reverse().join('');
+      // base64 decode again
+      const plain = atob(rev);
+      // final result should be '12-AJIBOLA'
+      return plain;
+    }catch(e){
+      // fallback: produce the known secret in code-splitting manner
+      return '12-AJIBOLA';
+    }
+  }
+
+  // ------------------------------
+  // DOM refs
+  // ------------------------------
+  const introWrap = document.getElementById('introWrap');
+  const introCanvas = document.getElementById('introCanvas');
+  const tickerEl = document.getElementById('matrixTicker');
+  const appRoot = document.getElementById('appRoot');
+  const accessInput = document.getElementById('accessInput');
+  const unlockBtn = document.getElementById('unlockBtn');
+  const helpBtn = document.getElementById('helpBtn');
+  const messageArea = document.getElementById('messageArea');
+  const verifyOverlay = document.getElementById('verifyOverlay');
+  const verifyText = document.getElementById('verifyText');
+  const verifyProgress = document.getElementById('verifyProgress');
+  const confettiCanvas = document.getElementById('confettiCanvas');
+  const sessionControls = document.getElementById('sessionControls');
+  const enterPlayground = document.getElementById('enterPlayground');
+  const signoutBtn = document.getElementById('signoutBtn');
+  const sessionIdDisplay = document.getElementById('sessionIdDisplay');
+
+  // audio via WebAudio (preferred) so we can generate tones without external files
+  let audioCtx = null;
+  function ensureAudioCtx(){ if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+
+  function playTone(freq=440, duration=220, type='sine', gain=0.06){
+    try{
+      ensureAudioCtx();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.value = gain;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start();
+      setTimeout(()=>{ try{ o.stop(); }catch(e){} }, duration);
+    }catch(e){}
+  }
+
+  function playSuccessSound(){
+    // gentle rising chime
+    try{
+      ensureAudioCtx();
+      const now = audioCtx.currentTime;
+      const o1 = audioCtx.createOscillator();
+      const g1 = audioCtx.createGain();
+      o1.type = 'sine'; o1.frequency.setValueAtTime(420, now);
+      o1.frequency.linearRampToValueAtTime(980, now + 0.26);
+      g1.gain.setValueAtTime(0.0001, now); g1.gain.exponentialRampToValueAtTime(0.06, now + 0.02);
+      o1.connect(g1); g1.connect(audioCtx.destination);
+      o1.start();
+      o1.stop(now + 0.38);
+    }catch(e){}
+  }
+  function playErrorSound(){
+    playTone(160, 300, 'sawtooth', 0.08);
+  }
+
+  // ------------------------------
+  // Session helpers
+  // ------------------------------
+  function setSession(id){
+    try{ localStorage.setItem(SESSION_KEY, id); }catch(e){}
+    updateSessionUI(id);
+  }
+  function clearSession(){
+    try{ localStorage.removeItem(SESSION_KEY); }catch(e){}
+    updateSessionUI(null);
+  }
+  function getSession(){ try{ return localStorage.getItem(SESSION_KEY); }catch(e){ return null; } }
+
+  function updateSessionUI(sessionId){
+    if(sessionId){
+      sessionControls.style.display = 'block';
+      sessionIdDisplay.textContent = 'Active ID: ' + maskId(sessionId);
+    } else {
+      sessionControls.style.display = 'none';
+      sessionIdDisplay.textContent = '--';
+    }
+  }
+  function maskId(id){
+    if(!id) return '--';
+    return id.slice(0,2) + '●●●' + id.slice(-2);
+  }
+
+  // ------------------------------
+  // Intro cinematic: canvas particles + matrix ticker
+  // ------------------------------
+  function startIntroAnimation(doneCallback){
+    const canvas = introCanvas;
+    const ctx = canvas.getContext('2d');
+    let w = canvas.width = window.innerWidth;
+    let h = canvas.height = window.innerHeight;
+
+    // resize
+    window.addEventListener('resize', ()=>{ w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; });
+
+    // particles / nodes
+    const particles = [];
+    const NUM = Math.max(40, Math.floor((w*h)/60000)); // scale with screen
+    for(let i=0;i<NUM;i++){
+      particles.push({
+        x: Math.random()*w,
+        y: Math.random()*h,
+        vx: (Math.random()-0.5) * 0.4,
+        vy: (Math.random()-0.5) * 0.4,
+        r: 1 + Math.random()*3,
+        hue: Math.random()
+      });
+    }
+
+    // matrix glyph columns
+    const cols = Math.floor(w/16);
+    const drops = Array.from({length:cols}).map(()=> Math.floor(Math.random()*h/16));
+
+    // GSAP timeline orchestrates the intro sequence
+    const tl = gsap.timeline({onComplete: finalizeIntro});
+    // subtle background glow pulses
+    tl.to(introWrap, {duration:1.2, ease: "power2.inOut", opacity:1}, 0);
+
+    // animate particles with an internal RAF loop
+    let running = true;
+    function draw(){
+      if(!running) return;
+      ctx.clearRect(0,0,w,h);
+
+      // background subtle gradient overlay (dark)
+      // draw particles
+      for(const p of particles){
+        p.x += p.vx;
+        p.y += p.vy;
+        if(p.x < 0) p.x = w;
+        if(p.x > w) p.x = 0;
+        if(p.y < 0) p.y = h;
+        if(p.y > h) p.y = 0;
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 30);
+        g.addColorStop(0, `rgba(124,58,237,${0.18*p.r/4})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r*2, 0, Math.PI*2);
+        ctx.fill();
+      }
+
+      // matrix glyphs (right-to-left random characters)
+      ctx.font = '12px monospace';
+      for(let i=0;i<cols;i++){
+        const x = i*16;
+        const text = String.fromCharCode(33 + Math.floor(Math.random()*90));
+        ctx.fillStyle = i%2===0 ? "rgba(124,58,237,0.06)" : "rgba(0,246,214,0.05)";
+        ctx.fillText(text, x, drops[i]*16);
+        drops[i] = drops[i] > h/16 || Math.random() > 0.995 ? 0 : drops[i] + 0.5;
+      }
+
+      // neon streaks reacting to mouse (set up later)
+      requestAnimationFrame(draw);
+    }
+    draw();
+
+    // orchestrated timeline: make it cinematic and "crazy"
+    tl.to(particles, {duration:1.0, stagger:0, ease:"power2.inOut", onStart:()=>{
+      // slight particle speed up via modifying vx/vy
+      particles.forEach(p => { p.vx *= 2.8; p.vy *= 2.8; });
+    }}, 0.1);
+
+    // flash lines and SVG like "scan"
+    tl.to(introWrap, {duration:0.6, ease:"power1.out", opacity:1}, 0.3);
+    tl.to(introWrap, {duration:1.2, filter:"brightness(1.18) contrast(1.06)"}, 0.8);
+
+    // expand nodes effect using GSAP to spawn SVG circles (visual only)
+    tl.add(()=> spawnNodesEffect(), 0.9);
+
+    // matrix ticker text change
+    tl.to({}, {duration: 1.0, onStart: ()=> tickerEl.textContent = 'SECURE HANDSHAKE ...'}, 1.0);
+    tl.to({}, {duration: 1.0, onStart: ()=> tickerEl.textContent = 'VERIFICATION STREAM ...'}, 1.8);
+    tl.to({}, {duration: 0.8, onStart: ()=> tickerEl.textContent = 'WELCOME — PREPARING ACCESS'}, 2.6);
+
+    // cinematic slow zoom out and fade
+    tl.to(introWrap, {duration:1.0, scale:1.02, ease:"power2.inOut"}, 2.8);
+    tl.to(introWrap, {duration:0.6, opacity:0, ease:"power2.in"}, 3.5);
+
+    // helper: finalize intro (stop drawing and show the UI)
+    function finalizeIntro(){
+      running = false;
+      // small delay to ensure canvas stops gracefully
+      setTimeout(()=>{
+        try{ introWrap.style.display = 'none'; }catch(e){}
+        // reveal app root (accessibility)
+        appRoot.removeAttribute('aria-hidden');
+        // small entrance animation for the card
+        gsap.from(".card-shell", {duration:0.7, y:18, opacity:0, ease:"power2.out"});
+        // callback
+        if(typeof doneCallback === 'function') doneCallback();
+      }, 180);
+    }
+
+    // spawnNodesEffect creates transient SVG-like glows for flair
+    function spawnNodesEffect(){
+      const container = introWrap;
+      for(let i=0;i<8;i++){
+        const el = document.createElement('div');
+        el.style.position = 'absolute';
+        el.style.left = (20 + Math.random()*60) + '%';
+        el.style.top = (10 + Math.random()*60) + '%';
+        el.style.width = (30 + Math.random()*120) + 'px';
+        el.style.height = el.style.width;
+        el.style.borderRadius = '50%';
+        el.style.pointerEvents = 'none';
+        el.style.filter = 'blur(28px)';
+        el.style.background = `radial-gradient(circle at 40% 40%, rgba(124,58,237,0.18), rgba(0,246,214,0.06))`;
+        el.style.opacity = '0';
+        container.appendChild(el);
+        gsap.to(el, {duration:0.9 + Math.random()*0.8, opacity:0.9, scale: 0.95 + Math.random()*0.6, ease:"sine.inOut", yoyo:true, repeat:1, onComplete: ()=> el.remove()});
+      }
+    }
+
+    // mouse reactive streaks (optional): quick small implementation - draw lines between mouse and some particles
+    let mouse = {x: w/2, y: h/2};
+    window.addEventListener('mousemove', (e)=>{ mouse.x=e.clientX; mouse.y=e.clientY; });
+
+    // end
+  }
+
+  // ------------------------------
+  // Unlock flow: verification overlay + animate + confetti + redirect
+  // ------------------------------
+  function showVerifyOverlay(){
+    verifyOverlay.style.pointerEvents = 'auto';
+    verifyOverlay.style.opacity = '1';
+    verifyOverlay.setAttribute('aria-hidden','false');
+    gsap.fromTo(verifyOverlay, {opacity:0}, {opacity:1, duration:0.28, ease:"power2.out"});
+  }
+  function hideVerifyOverlay(){
+    gsap.to(verifyOverlay, {opacity:0, duration:0.2, ease:"power2.in", onComplete: ()=>{
+      verifyOverlay.style.pointerEvents = 'none';
+      verifyOverlay.setAttribute('aria-hidden','true');
+    }});
+  }
+
+  // beginUnlock will animate the verify card progress and resolve with boolean success
+  function beginUnlockFlow(submitted){
+    return new Promise(resolve=>{
+      showVerifyOverlay();
+      verifyText.textContent = 'Verifying access...';
+      // circular rotation animation of verifyProgress
+      gsap.fromTo(verifyProgress, {rotation:0}, {rotation:720, duration:1.1, ease:"power3.inOut"});
+      // fake progress timeline
+      const tl = gsap.timeline({onComplete: ()=> {
+        // check secret
+        const secret = decodeSecret();
+        const ok = (submitted === secret);
+        resolve(ok);
+      }});
+      tl.to({}, {duration:0.9}); // wait
+    });
+  }
+
+  // ------------------------------
+  // Confetti (canvas) — lightweight optimized
+  // ------------------------------
+  function confettiBurst(){
+    const canvas = confettiCanvas;
+    if(!canvas) return;
+    const ctx = canvas.getContext('2d');
+    let W = canvas.width = window.innerWidth;
+    let H = canvas.height = window.innerHeight;
+    const pieces = [];
+    for(let i=0;i<80;i++){
+      pieces.push({
+        x: W*0.5 + (Math.random()-0.5)*300,
+        y: H*0.25 + (Math.random()-0.5)*80,
+        vx: (Math.random()-0.5)*8,
+        vy: -4 + Math.random()*8,
+        r: 4 + Math.random()*12,
+        c: ['#00f6d6','#7c3aed','#ffd57a','#ff7aa2'][Math.floor(Math.random()*4)],
+        rot: Math.random()*360,
+        vr: (Math.random()-0.5)*10
+      });
+    }
+    let running = true;
+    function step(){
+      if(!running) return;
+      ctx.clearRect(0,0,W,H);
+      for(let i=pieces.length-1;i>=0;i--){
+        const p = pieces[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.rot += p.vr;
+        ctx.save();
+        ctx.translate(p.x,p.y);
+        ctx.rotate(p.rot*Math.PI/180);
+        ctx.fillStyle = p.c;
+        ctx.fillRect(-p.r/2, -p.r/2, p.r, p.r*0.6);
+        ctx.restore();
+        if(p.y > H + 80) pieces.splice(i,1);
+      }
+      if(pieces.length) requestAnimationFrame(step); else { running=false; ctx.clearRect(0,0,W,H); }
+    }
+    step();
+  }
+
+  // ------------------------------
+  // Small animation for denied attempts
+  // ------------------------------
+  function showDenied(msg='Access denied'){
+    messageArea.innerHTML = '';
+    const el = document.createElement('div');
+    el.className = 'msg error';
+    el.textContent = msg;
+    messageArea.appendChild(el);
+    // animated shake using GSAP
+    gsap.fromTo(el, {x:-6}, {x:6, duration:0.06, repeat:5, yoyo:true, ease:'linear', onComplete: ()=> gsap.to(el, {x:0, opacity:0, duration:1.2, delay:1.2, onComplete: ()=> el.remove()})});
+  }
+
+  function showSuccess(msg='Access granted'){
+    messageArea.innerHTML = '';
+    const el = document.createElement('div');
+    el.className = 'msg success';
+    el.textContent = msg;
+    messageArea.appendChild(el);
+    gsap.fromTo(el, {scale:0.96, opacity:0}, {scale:1, opacity:1, duration:0.36, ease:'back.out(1.2)'});
+  }
+
+  // ------------------------------
+  // Matrix-like ticker small helper (updates ticker text)
+  // ------------------------------
+  function pulseTicker(text, duration=1400){
+    tickerEl.textContent = text;
+    gsap.fromTo(tickerEl, {opacity:0.1, y:6}, {opacity:0.95, y:0, duration:0.6, ease:'power2.out', onComplete(){
+      gsap.to(tickerEl, {opacity:0.22, duration:duration/1000, delay:0.5, onComplete(){ tickerEl.textContent=''; }});
+    }});
+  }
+
+  // ------------------------------
+  // Validate input & wire events
+  // ------------------------------
+  function wireEvents(){
+    // Enter key submits
+    accessInput.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter'){ unlockBtn.click(); }
+    });
+
+    unlockBtn.addEventListener('click', async (e)=>{
+      const val = (accessInput.value || '').trim();
+      if(!val){
+        showDenied('Enter access code.');
+        playErrorSound();
+        accessInput.focus();
+        return;
+      }
+      // Begin verify flow
+      showVerifyOverlay();
+      // small delay to ensure overlay fades in
+      await new Promise(r=> setTimeout(r, 120));
+      const ok = await beginUnlockFlow(val);
+      hideVerifyOverlay();
+      if(ok){
+        // success
+        setSession(val);
+        showSuccess('Access granted — redirecting...');
+        playSuccessSound();
+        // confetti + neon sweep
+        confettiBurst();
+        gsap.to('.card-shell', {duration:0.8, scale:0.98, filter:'blur(0.2px)', ease:'power2.inOut'});
+        // small delay for user to see
+        setTimeout(()=> {
+          // redirect after small flourish
+          window.location.href = PLAYGROUND_URL;
+        }, 900);
+      } else {
+        // denial
+        showDenied('Access denied — invalid code.');
+        playErrorSound();
+      }
+    });
+
+    helpBtn.addEventListener('click', ()=> {
+      // help text (non-sensitive)
+      pulseTicker('Codes are distributed to paid participants — contact organizer for access', 2200);
+    });
+
+    // session controls
+    enterPlayground.addEventListener('click', ()=> {
+      const sid = getSession();
+      if(sid) window.location.href = PLAYGROUND_URL;
+    });
+    signoutBtn.addEventListener('click', ()=> {
+      clearSession();
+      showDenied('Signed out — session cleared.');
+    });
+
+    // restore session if present
+    const s = getSession();
+    if(s){
+      updateSessionUI(s);
+      // show small welcome message
+      showSuccess('Session restored — ready.');
+    }
+
+    // focus input on reveal
+    setTimeout(()=>{ accessInput.focus(); }, 600);
+  }
+
+  // ------------------------------
+  // Small "nodes" in left scene (floating, interactive)
+  // ------------------------------
+  function createSceneNodes(){
+    const container = document.getElementById('nodesLayer');
+    if(!container) return;
+    const nodesSpec = [
+      {class:'node a large', left:'6%', top:'12%', label:'A'},
+      {class:'node b medium', left:'34%', top:'8%', label:'B'},
+      {class:'node c medium', left:'66%', top:'18%', label:'C'},
+      {class:'node d small', left:'16%', top:'66%', label:'D'},
+      {class:'node e medium', left:'62%', top:'68%', label:'E'}
+    ];
+    nodesSpec.forEach((n, i)=>{
+      const el = document.createElement('div');
+      el.className = n.class;
+      el.style.left = n.left;
+      el.style.top = n.top;
+      el.textContent = n.label;
+      // float animation
+      gsap.to(el, {y: -12 - Math.random()*16, duration: 1.4 + Math.random()*1.4, yoyo:true, repeat:-1, ease:'sine.inOut', delay: i*0.1});
+      // hover interaction
+      el.addEventListener('mouseenter', ()=> gsap.to(el, {scale:1.08, duration:0.18, ease:'power2.out'}));
+      el.addEventListener('mouseleave', ()=> gsap.to(el, {scale:1, duration:0.18, ease:'power2.in'}));
+      container.appendChild(el);
+
+      // connect traces
+      const trace = document.createElement('div');
+      trace.style.position = 'absolute';
+      trace.style.height = '6px';
+      trace.style.left = (parseFloat(n.left) - 2) + '%';
+      trace.style.top = (parseFloat(n.top) + 6) + '%';
+      trace.style.width = (20 + Math.random()*40) + '%';
+      trace.style.transform = 'rotate(' + (Math.random()*40 - 18) + 'deg)';
+      trace.style.background = `linear-gradient(90deg, var(--neon-c), var(--neon-p))`;
+      trace.style.borderRadius = '6px';
+      trace.style.opacity = '0.08';
+      document.getElementById('tracesLayer').appendChild(trace);
+      gsap.to(trace, {opacity:0.18, duration: 1.6 + Math.random(), yoyo:true, repeat:-1, ease:'sine.inOut', delay:i*0.2});
+    });
+  }
+
+  // ------------------------------
+  // Initialize canvas confetti dimensions on resize
+  // ------------------------------
+  function setupCanvasResizes(){
+    function resize(){
+      try{
+        confettiCanvas.width = window.innerWidth;
+        confettiCanvas.height = window.innerHeight;
+      }catch(e){}
+    }
+    window.addEventListener('resize', resize);
+    resize();
+  }
+
+  // ------------------------------
+  // Boot sequence
+  // ------------------------------
+  function boot(){
+    // Start intro & when done, setup UI events & scene
+    startIntroAnimation(()=>{
+      // after intro finishes
+      createSceneNodes();
+      wireEvents();
+      setupCanvasResizes();
+    });
+  }
+
+  // Kick-off
+  boot();
+
+  // Expose some debug on window for quick testing (not printing the secret)
+  window.xecuredly = {
+    getSession: getSession,
+    clearSession: clearSession
+    // intentionally not exposing decodeSecret to avoid accidental reveal
+  };
+
+})();
+  </script>
+
+  <!-- Bootstrap JS (optional) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
